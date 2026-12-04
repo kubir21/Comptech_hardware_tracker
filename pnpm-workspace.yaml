@@ -1,0 +1,5 @@
+allowBuilds:
+  # esbuild ships prebuilt platform binaries; its postinstall only self-checks.
+  esbuild: false
+  sharp: false
+  unrs-resolver: false
