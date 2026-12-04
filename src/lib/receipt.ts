@@ -3,6 +3,7 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import type { Job, JobProof } from "@/db/schema";
 import { describeDistance } from "@/lib/arrival";
+import { ARRIVAL_RADIUS_M, LOW_ACCURACY_M } from "@/lib/geo";
 import { COMPANY } from "@/lib/company";
 import { JOB_TYPE_LABEL, formatIst } from "@/lib/format";
 import { mapsUrl } from "@/lib/jobs";
@@ -38,13 +39,20 @@ export type ReceiptInput = {
   generatedAt: Date;
 };
 
-function flagText(reasons: string | null, distanceM: number | null, accuracyM: number | null): string {
-  const parts = (reasons ?? "").split(",").filter(Boolean).map((r) => {
-    if (r === "off_site") return `off-site, ${describeDistance(distanceM ?? 0)} from site`;
-    if (r === "low_accuracy") return `low GPS accuracy (about ${Math.round(accuracyM ?? 0)} m)`;
-    return r;
-  });
-  return parts.length ? `Flagged: ${parts.join("; ")}` : "Flagged";
+// The receipt states measurements rather than labels like "Flagged": a customer
+// reading it should see what was measured and judge it, not an internal verdict.
+function distanceText(distanceM: number): string {
+  const side = distanceM <= ARRIVAL_RADIUS_M ? "within" : "beyond";
+  return `${describeDistance(distanceM)}, ${side} the ${ARRIVAL_RADIUS_M} m on-site limit`;
+}
+
+function accuracyText(accuracyM: number): string {
+  const m = Math.round(accuracyM);
+  return accuracyM > LOW_ACCURACY_M ? `about ${m} m (weak signal)` : `about ${m} m`;
+}
+
+function mapLink(lat: number, lng: number) {
+  return { text: `${lat.toFixed(5)}, ${lng.toFixed(5)} (Google Maps)`, url: mapsUrl(lat, lng) };
 }
 
 export async function buildReceiptPdf(input: ReceiptInput): Promise<Buffer> {
@@ -126,18 +134,11 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Buffer> {
 
   section("Arrival");
   row("Arrived at", formatIst(proof.arrivedAt));
-  if (proof.arrivalResult && proof.distanceM !== null) {
-    row(
-      "Location check",
-      proof.arrivalResult === "verified"
-        ? `Verified, ${describeDistance(proof.distanceM)} from site`
-        : flagText(proof.flagReason, proof.distanceM, proof.arrivalAccuracyM),
-    );
-  }
-  if (proof.arrivalAccuracyM !== null) row("GPS accuracy", `about ${Math.round(proof.arrivalAccuracyM)} m`);
+  if (proof.distanceM !== null) row("Distance from site", distanceText(proof.distanceM));
+  if (proof.arrivalAccuracyM !== null) row("GPS accuracy", accuracyText(proof.arrivalAccuracyM));
   if (proof.arrivalLat !== null && proof.arrivalLng !== null) {
-    const url = mapsUrl(proof.arrivalLat, proof.arrivalLng);
-    row("Map", url, url);
+    const map = mapLink(proof.arrivalLat, proof.arrivalLng);
+    row("Map", map.text, map.url);
   }
 
   section("Completion");
@@ -147,14 +148,14 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Buffer> {
   row(
     "Confirmed by",
     proof.verificationMethod === "otp"
-      ? `WhatsApp code sent to the customer, verified ${formatIst(proof.otpVerifiedAt)}`
+      ? `WhatsApp code given by the customer (${formatIst(proof.otpVerifiedAt)})`
       : proof.verificationMethod === "signature"
-        ? "Customer signature (shown below)"
+        ? "Signed by the customer (see below)"
         : null,
   );
   if (proof.completionLat !== null && proof.completionLng !== null) {
-    const url = mapsUrl(proof.completionLat, proof.completionLng);
-    row("Map", url, url);
+    const map = mapLink(proof.completionLat, proof.completionLng);
+    row("Map", map.text, map.url);
   }
 
   // Photos side by side; each already carries the server-burned watermark.
@@ -190,7 +191,7 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Buffer> {
 
   // Footer pinned to the bottom of the last page instead of flowing after the
   // content, so a full page does not spill one small line onto a blank page 2.
-  const footerLines = ["All times are recorded by the Comptech server in India Standard Time.", COMPANY.footer].filter(
+  const footerLines = ["All times are in IST, taken from the Comptech server clock.", COMPANY.footer].filter(
     (v): v is string => Boolean(v),
   );
   doc.font("regular").fontSize(8);

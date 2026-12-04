@@ -80,7 +80,11 @@ export async function generateReceipt(jobId: string, now = new Date()): Promise<
         toPhone: job.clientPhone,
         attachmentPath: pdfPath,
         dedupeKey: `receipt:${jobId}:customer`,
-        message: `${COMPANY.name}: receipt for your ${job.type} job ${job.jobCode}, completed ${formatIst(proof.completedAt)}. Thank you.`,
+        message: [
+          `Hello ${job.clientName},`,
+          `We finished the ${job.type} on ${formatIst(proof.completedAt)}. Your receipt for job ${job.jobCode} is attached.`,
+          `Thanks, ${COMPANY.name}`,
+        ].join("\n"),
       });
       return "generated" as const;
     });

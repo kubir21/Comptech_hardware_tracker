@@ -78,7 +78,7 @@ export function CompletionProof({ job, proof }: { job: Job; proof: JobProof }) {
           Download PDF receipt
         </a>
       ) : (
-        <p className="text-sm text-muted">The PDF receipt is being prepared and will appear here shortly.</p>
+        <p className="text-sm text-muted">The PDF receipt is not ready yet. It normally takes a few seconds; refresh the page to check.</p>
       )}
     </section>
   );

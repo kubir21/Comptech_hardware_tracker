@@ -110,6 +110,10 @@ repair completion (WhatsApp OTP or signature), and sends a Comptech PDF receipt.
   linked, or messages failed or are uncertain; `/admin/messages` offers Send again (new row, new
   dedupe key, original cancelled) and Dismiss. OTPs can only be dismissed. Only fixed notice codes
   travel in the redirect URL. Receipt download: `GET /api/jobs/[id]/files/receipt` (attachment).
+- 2026-12-05: Receipt copy states measurements, not verdicts ("701 m, beyond the 150 m on-site limit",
+  never "Flagged"), shows map coordinates instead of raw URLs, and the customer's WhatsApp caption is a
+  short plain message ("Hello ..., We finished the ... Thanks, Comptech Enterprises"). Reviewed with
+  the ai-slop and humanizer skills over several passes.
 - Deploy notes (Phase 5): the `sync --follow` process also needs `WACLI_MEDIA_ROOTS=<DATA_DIR>`, and
   must run as the same Linux user as the worker. Set `WACLI_BIN` to the pinned binary. Production
   admin accounts must exist before go-live (`pnpm user:create`), since alerts go to active admins.
